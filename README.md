@@ -52,6 +52,16 @@ Os testes não precisam do banco de dados. Dentro de `TESTES-techdesk-chamados-a
 | `CategoriaServiceTest` | Regras de negócio das categorias, com repositories simulados |
 | `AuthControllerTest` | Login e registro via HTTP, com a autenticação real do Spring Security |
 
+### Testes de mutação (PIT)
+
+O PIT altera o código dos services de propósito e verifica se os testes percebem:
+
+```bash
+./mvnw test-compile pitest:mutationCoverage
+```
+
+Mantenha o `test-compile`: sem o projeto compilado, o PIT falha com "No mutations found". O relatório fica em `target/pit-reports/index.html`.
+
 ## Autenticação
 
 Só o registro e o login são públicos. As outras rotas exigem um token, válido por 2 horas.

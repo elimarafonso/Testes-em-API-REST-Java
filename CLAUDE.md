@@ -19,6 +19,7 @@ docker compose up -d mysql       # MySQL na porta 3307 do host (não 3306)
 ./mvnw test -Dtest=ChamadoServiceTest
 ./mvnw test -Dtest=ChamadoServiceTest#deveCriarUmChamado
 ./mvnw clean package
+./mvnw test-compile pitest:mutationCoverage   # PIT (só services); sem compilar antes, falha com "No mutations found"
 ```
 
 O compose também sobe um RabbitMQ, que a aplicação ainda não usa. Não há linter configurado.
