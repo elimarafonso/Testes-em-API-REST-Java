@@ -4,11 +4,13 @@ import com.fasterxml.jackson.annotation.JacksonInject;
 import com.techdesk.techdesk.categorias.entity.Categoria;
 import com.techdesk.techdesk.categorias.exception.CategoriaNaoEncontradaException;
 import com.techdesk.techdesk.categorias.repository.CategoriaRepository;
+import com.techdesk.techdesk.chamados.dto.ChamadoPatchRequestDto;
 import com.techdesk.techdesk.chamados.dto.ChamadoRequestDTO;
 import com.techdesk.techdesk.chamados.dto.ChamadoResponseDTO;
 import com.techdesk.techdesk.chamados.entity.Chamado;
 import com.techdesk.techdesk.chamados.entity.StatusChamado;
 import com.techdesk.techdesk.chamados.exception.ChamadoNaoEncontradoException;
+import com.techdesk.techdesk.chamados.exception.StatusChamadoNaoExisteException;
 import com.techdesk.techdesk.chamados.repository.ChamadoRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -315,6 +317,163 @@ class ChamadoServiceTest {
         assertThatThrownBy(() -> chamadoService.excluir(1L)).isInstanceOf(ChamadoNaoEncontradoException.class);
 
         verify(chamadoRepository, never()).deleteById(1L);
+    }
+
+    @Test
+    @DisplayName("Deve Atualizar Todos Os Campos Do Chamado")
+    void deveAtualizarTodosOsCamposDoChamado() throws Throwable {
+
+        Categoria categoriaHardware = new Categoria(2L, "Hardware", null);
+        Chamado chamado = criarChamadoAberto();
+        ChamadoPatchRequestDto patch = new ChamadoPatchRequestDto("Novo titulo", "Nova descricao", "EM_ANDAMENTO", "Hardware");
+
+        when(chamadoRepository.findById(1L)).thenReturn(Optional.of(chamado));
+        when(categoriaRepository.findByNome("Hardware")).thenReturn(Optional.of(categoriaHardware));
+        when(chamadoRepository.save(any(Chamado.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ChamadoResponseDTO chamadoResponseDTO = chamadoService.atualizaChamado(1L, patch);
+
+        assertThat(chamadoResponseDTO)
+                .extracting("id", "titulo", "descricao", "status", "categoriaNome")
+                .containsExactly(1L, "Novo titulo", "Nova descricao", StatusChamado.EM_ANDAMENTO, "Hardware");
+        assertThat(chamado.getDataFechamento()).isNull();
+
+        verify(chamadoRepository).save(chamado);
+
+    }
+
+    @Test
+    @DisplayName("Deve Atualizar Apenas Os Campos Informados")
+    void deveAtualizarApenasOsCamposInformados() throws Throwable {
+
+        Chamado chamado = criarChamadoAberto();
+        ChamadoPatchRequestDto patch = new ChamadoPatchRequestDto("Novo titulo", null, null, null);
+
+        when(chamadoRepository.findById(1L)).thenReturn(Optional.of(chamado));
+        when(chamadoRepository.save(any(Chamado.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ChamadoResponseDTO chamadoResponseDTO = chamadoService.atualizaChamado(1L, patch);
+
+        assertThat(chamadoResponseDTO)
+                .extracting("id", "titulo", "descricao", "status", "categoriaNome")
+                .containsExactly(1L, "Novo titulo", "Nao consigo abrir o sistema", StatusChamado.ABERTO, "Software");
+
+        verify(chamadoRepository).save(chamado);
+        verifyNoInteractions(categoriaRepository);
+
+    }
+
+    @Test
+    @DisplayName("Deve Preencher Data De Fechamento Ao Fechar Pelo Patch")
+    void devePreencherDataFechamentoAoFecharPeloPatch() throws Throwable {
+
+        Chamado chamado = criarChamadoAberto();
+        ChamadoPatchRequestDto patch = new ChamadoPatchRequestDto(null, null, "FECHADO", null);
+
+        when(chamadoRepository.findById(1L)).thenReturn(Optional.of(chamado));
+        when(chamadoRepository.save(any(Chamado.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ChamadoResponseDTO chamadoResponseDTO = chamadoService.atualizaChamado(1L, patch);
+
+        assertThat(chamadoResponseDTO.status()).isEqualTo(StatusChamado.FECHADO);
+        assertThat(chamado.getDataFechamento()).isNotNull();
+
+        verify(chamadoRepository).save(chamado);
+
+    }
+
+    @Test
+    @DisplayName("Deve Manter Data De Fechamento Original Quando Chamado Ja Estiver Fechado")
+    void deveManterDataFechamentoQuandoChamadoJaEstiverFechado() throws Throwable {
+
+        LocalDateTime dataFechamentoOriginal = LocalDateTime.of(2026, 1, 10, 9, 30);
+        Chamado chamado = criarChamadoAberto();
+        chamado.setStatusChamado(StatusChamado.FECHADO);
+        chamado.setDataFechamento(dataFechamentoOriginal);
+        ChamadoPatchRequestDto patch = new ChamadoPatchRequestDto("Novo titulo", null, "FECHADO", null);
+
+        when(chamadoRepository.findById(1L)).thenReturn(Optional.of(chamado));
+        when(chamadoRepository.save(any(Chamado.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ChamadoResponseDTO chamadoResponseDTO = chamadoService.atualizaChamado(1L, patch);
+
+        assertThat(chamadoResponseDTO.titulo()).isEqualTo("Novo titulo");
+        assertThat(chamadoResponseDTO.status()).isEqualTo(StatusChamado.FECHADO);
+        assertThat(chamado.getDataFechamento()).isEqualTo(dataFechamentoOriginal);
+
+        verify(chamadoRepository).save(chamado);
+
+    }
+
+    @Test
+    @DisplayName("Deve Lancar Excecao Ao Atualizar Chamado Inexistente")
+    void deveLancarExcecaoAoAtualizarChamadoInexistente() {
+
+        ChamadoPatchRequestDto patch = new ChamadoPatchRequestDto("Novo titulo", null, null, null);
+
+        when(chamadoRepository.findById(1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> chamadoService.atualizaChamado(1L, patch)).isInstanceOf(ChamadoNaoEncontradoException.class);
+
+        verify(chamadoRepository, never()).save(any());
+
+    }
+
+    @Test
+    @DisplayName("Deve Lancar Excecao Quando Status For Invalido")
+    void deveLancarExcecaoQuandoStatusForInvalido() {
+
+        ChamadoPatchRequestDto patch = new ChamadoPatchRequestDto(null, null, "INEXISTENTE", null);
+
+        when(chamadoRepository.findById(1L)).thenReturn(Optional.of(criarChamadoAberto()));
+
+        assertThatThrownBy(() -> chamadoService.atualizaChamado(1L, patch))
+                .isInstanceOf(StatusChamadoNaoExisteException.class)
+                .hasMessageContaining("INEXISTENTE");
+
+        verify(chamadoRepository, never()).save(any());
+
+    }
+
+    @Test
+    @DisplayName("Deve Lancar Excecao Quando Categoria Do Patch Nao Existir")
+    void deveLancarExcecaoQuandoCategoriaDoPatchNaoExistir() {
+
+        ChamadoPatchRequestDto patch = new ChamadoPatchRequestDto(null, null, null, "Redes");
+
+        when(chamadoRepository.findById(1L)).thenReturn(Optional.of(criarChamadoAberto()));
+        when(categoriaRepository.findByNome("Redes")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> chamadoService.atualizaChamado(1L, patch))
+                .isInstanceOf(CategoriaNaoEncontradaException.class)
+                .hasMessageContaining("Redes");
+
+        verify(chamadoRepository, never()).save(any());
+
+    }
+
+    @Test
+    @DisplayName("Deve Deletar Chamados Em Lote")
+    void deveDeletarChamadosEmLote() {
+
+        List<Long> ids = List.of(1L, 2L);
+
+        chamadoService.deletarEmLote(ids);
+
+        verify(chamadoRepository).deleteAllById(ids);
+
+    }
+
+    private Chamado criarChamadoAberto() {
+        Categoria categoriaSoftware = new Categoria(1L, "Software", null);
+        return new Chamado(
+                1L,
+                "Sistema nao abre",
+                "Nao consigo abrir o sistema",
+                StatusChamado.ABERTO,
+                LocalDateTime.now(),
+                null,
+                categoriaSoftware);
     }
 
 }

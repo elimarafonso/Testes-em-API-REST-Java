@@ -87,11 +87,16 @@ public class ChamadoService {
     // Teste Criado
     public ChamadoResponseDTO atualizarStatus(Long id, StatusChamado novoStatus)  {
         Chamado chamado = chamadoRepository.findById(id).orElseThrow(() -> new ChamadoNaoEncontradoException(id.toString()));
+        aplicarStatus(chamado, novoStatus);
+        return toResponseDTO(chamadoRepository.save(chamado));
+    }
+
+    private void aplicarStatus(Chamado chamado, StatusChamado novoStatus) {
+        boolean estavaFechado = chamado.getStatusChamado() == StatusChamado.FECHADO;
         chamado.setStatusChamado(novoStatus);
-        if (novoStatus == StatusChamado.FECHADO) {
+        if (novoStatus == StatusChamado.FECHADO && !estavaFechado) {
             chamado.setDataFechamento(LocalDateTime.now());
         }
-        return toResponseDTO(chamadoRepository.save(chamado));
     }
 
     //#############################
@@ -118,14 +123,14 @@ public class ChamadoService {
 
             try {
                 StatusChamado status = StatusChamado.valueOf(chamadoNew.status());
-                chamadoOld.setStatusChamado(status);
+                aplicarStatus(chamadoOld, status);
             } catch (IllegalArgumentException e) {
                 throw new StatusChamadoNaoExisteException(chamadoNew.status());
             }
 
         }
         if (chamadoNew.categoriaNome() != null) {
-            Categoria categoria = categoriaRepository.findByNome(chamadoNew.categoriaNome()).orElseThrow(() -> new CategoriaNaoEncontradaException(id));
+            Categoria categoria = categoriaRepository.findByNome(chamadoNew.categoriaNome()).orElseThrow(() -> new CategoriaNaoEncontradaException(chamadoNew.categoriaNome()));
             chamadoOld.setCategoria(categoria);
         }
 
