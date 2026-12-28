@@ -12,6 +12,7 @@ import com.techdesk.techdesk.usuarios.dto.RegisterRequest;
 import com.techdesk.techdesk.usuarios.dto.UserResponse;
 import com.techdesk.techdesk.usuarios.entity.UserRole;
 import com.techdesk.techdesk.usuarios.entity.Usuario;
+import com.techdesk.techdesk.usuarios.exception.LoginJaCadastradoException;
 import com.techdesk.techdesk.usuarios.repository.UsuarioRepository;
 
 
@@ -46,7 +47,7 @@ public class AuthService {
 
 	public UserResponse register(RegisterRequest request) {
 		if (userRepository.existsByLogin(request.login())) {
-			throw new IllegalArgumentException("Login já cadastrado");
+			throw new LoginJaCadastradoException(request.login());
 		}
 
 		String encryptedPassword = passwordEncoder.encode(request.senha());

@@ -6,6 +6,7 @@ import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -15,6 +16,7 @@ import com.techdesk.techdesk.categorias.exception.CategoriaNaoEncontradaExceptio
 import com.techdesk.techdesk.categorias.exception.CategoriaPossuiChamadosException;
 import com.techdesk.techdesk.chamados.exception.ChamadoNaoEncontradoException;
 import com.techdesk.techdesk.chamados.exception.StatusChamadoNaoExisteException;
+import com.techdesk.techdesk.usuarios.exception.LoginJaCadastradoException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -82,6 +84,30 @@ public class GlobalExceptionHandler {
 		ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.NOT_FOUND);
 
 		problem.setTitle("Status Invalido.");
+		problem.setDetail(ex.getMessage());
+
+		return problem;
+	}
+
+	// Senha errada e usuário inexistente chegam aqui como a mesma exceção; a
+	// mensagem é genérica para não revelar quais logins existem.
+	@ExceptionHandler(BadCredentialsException.class)
+	public ProblemDetail credenciaisInvalidas(BadCredentialsException ex) {
+
+		ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.UNAUTHORIZED);
+
+		problem.setTitle("Credenciais inválidas");
+		problem.setDetail("Login ou senha inválidos.");
+
+		return problem;
+	}
+
+	@ExceptionHandler(LoginJaCadastradoException.class)
+	public ProblemDetail loginJaCadastrado(LoginJaCadastradoException ex) {
+
+		ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.CONFLICT);
+
+		problem.setTitle("Login já cadastrado");
 		problem.setDetail(ex.getMessage());
 
 		return problem;
