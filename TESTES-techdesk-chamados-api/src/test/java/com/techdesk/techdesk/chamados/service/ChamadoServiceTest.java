@@ -63,6 +63,7 @@ class ChamadoServiceTest {
         assertThat(chamadoCriado.descricao()).isEqualTo(chamadoRequestDTO.descricao());
         assertThat(chamadoCriado.categoriaNome()).isEqualTo(categoria.getNome());
         assertThat(chamadoCriado.status()).isEqualTo(StatusChamado.ABERTO);
+        assertThat(chamadoCriado.dataAbertura()).isNotNull();
 
         verify(categoriaRepository, times(1)).findById(1L);
         verify(chamadoRepository, times(1)).save(any(Chamado.class));

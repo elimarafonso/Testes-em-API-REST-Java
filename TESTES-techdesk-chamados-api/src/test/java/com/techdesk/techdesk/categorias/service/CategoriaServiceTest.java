@@ -32,6 +32,7 @@ import com.techdesk.techdesk.categorias.dto.CategoriaResponseDTO;
 import com.techdesk.techdesk.categorias.entity.Categoria;
 import com.techdesk.techdesk.categorias.exception.CategoriaJaExisteException;
 import com.techdesk.techdesk.categorias.exception.CategoriaNaoEncontradaException;
+import com.techdesk.techdesk.categorias.exception.CategoriaPossuiChamadosException;
 import com.techdesk.techdesk.categorias.repository.CategoriaRepository;
 import com.techdesk.techdesk.chamados.dto.ChamadoResponseDTO;
 import com.techdesk.techdesk.chamados.entity.Chamado;
@@ -200,6 +201,46 @@ class CategoriaServiceTest {
         categoriaService.excluirCategoria(1L);
 
         verify(categoriaRepository, times(1)).deleteById(1L);
+
+    }
+
+    @Test
+    @DisplayName("Deve Lancar Excecao Ao Buscar Categoria Inexistente")
+    public void deveLancarExcecaoAoBuscarCategoriaInexistente() {
+
+        when(categoriaRepository.findById(1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> categoriaService.buscar(1L))
+                .isInstanceOf(CategoriaNaoEncontradaException.class);
+
+        verify(categoriaRepository).findById(1L);
+
+    }
+
+    @Test
+    @DisplayName("Deve Lancar Excecao Ao Excluir Categoria Inexistente")
+    public void deveLancarExcecaoAoExcluirCategoriaInexistente() {
+
+        when(categoriaRepository.existsById(1L)).thenReturn(false);
+
+        assertThatThrownBy(() -> categoriaService.excluirCategoria(1L))
+                .isInstanceOf(CategoriaNaoEncontradaException.class);
+
+        verify(categoriaRepository, never()).deleteById(any());
+
+    }
+
+    @Test
+    @DisplayName("Nao Deve Excluir Categoria Que Possui Chamados")
+    public void naoDeveExcluirCategoriaQuePossuiChamados() {
+
+        when(categoriaRepository.existsById(1L)).thenReturn(true);
+        when(chamadoRepository.existsByCategoriaId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> categoriaService.excluirCategoria(1L))
+                .isInstanceOf(CategoriaPossuiChamadosException.class);
+
+        verify(categoriaRepository, never()).deleteById(any());
 
     }
 
